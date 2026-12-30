@@ -60,6 +60,11 @@
   .btn-danger{color:var(--red);border-color:rgba(255,84,112,.35)}
   .btn-danger:hover{background:rgba(255,84,112,.12)}
   .btn-small{padding:6px 10px;font-size:13px}
+  .btn-disabled{
+    opacity:.55;cursor:not-allowed;
+    background:var(--bg2);color:var(--muted);border-color:var(--line);
+  }
+  .btn-disabled:hover{background:var(--bg2);border-color:var(--line)}
 
   .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
   .tab{
@@ -202,6 +207,12 @@
   .checkbox-row{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text)}
   .checkbox-row input{width:18px;height:18px;accent-color:var(--accent)}
   .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .form-error{
+    display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;
+    background:rgba(255,84,112,.12);border:1px solid rgba(255,84,112,.4);
+    color:var(--red);font-size:13.5px;font-weight:600;
+  }
+  .form-error.show{display:block}
 
   footer{
     text-align:center;color:var(--muted);font-size:13px;
@@ -268,6 +279,7 @@
 <div class="modal-backdrop" id="modalBackdrop">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <h2 id="modalTitle">Добавить фильм</h2>
+    <div class="form-error" id="formError"></div>
     <form id="movieForm" novalidate>
       <div class="field">
         <label for="fTitle">Название *</label>
@@ -458,6 +470,31 @@
       .replace(/'/g,"&#39;");
   }
 
+  function normalizeTitle(title){
+    return String(title || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  function toYearNumber(y){
+    if(y === null || y === undefined || y === "") return null;
+    var n = parseInt(y, 10);
+    return isNaN(n) ? null : n;
+  }
+
+  function findDuplicateMovie(title, year, excludeId){
+    var normTitle = normalizeTitle(title);
+    if(!normTitle) return null;
+    var yNum = toYearNumber(year);
+    for(var i = 0; i < myMovies.length; i++){
+      var m = myMovies[i];
+      if(excludeId && m.id === excludeId) continue;
+      if(normalizeTitle(m.t) !== normTitle) continue;
+      var mY = toYearNumber(m.y);
+      if(yNum !== null && mY !== null && yNum !== mY) continue;
+      return m;
+    }
+    return null;
+  }
+
   function seedMovies(){
     return [
       {
@@ -514,6 +551,7 @@
     cntFriend: document.getElementById("cntFriend"),
     modalBackdrop: document.getElementById("modalBackdrop"),
     modalTitle: document.getElementById("modalTitle"),
+    formError: document.getElementById("formError"),
     movieForm: document.getElementById("movieForm"),
     fTitle: document.getElementById("fTitle"),
     fYear: document.getElementById("fYear"),
@@ -547,6 +585,16 @@
     toastTimer = setTimeout(function(){
       els.toast.classList.remove("show");
     }, 2200);
+  }
+
+  function showFormError(msg){
+    els.formError.textContent = msg;
+    els.formError.classList.add("show");
+  }
+
+  function clearFormError(){
+    els.formError.textContent = "";
+    els.formError.classList.remove("show");
   }
 
   function ratingClass(r){
@@ -752,6 +800,14 @@
       var title = r.t || "Без названия";
       var titleEsc = escapeHtml(title);
       var meta = (r.y !== null && r.y !== undefined) ? String(r.y) : "год не указан";
+      var dup = findDuplicateMovie(r.t, r.y, null);
+
+      var addHtml;
+      if(dup){
+        addHtml = '<button class="btn-small btn-disabled" type="button" disabled>Уже в списке</button>';
+      }else{
+        addHtml = '<button class="btn-small btn-primary" data-ext-add="' + i + '">+ Добавить</button>';
+      }
 
       html +=
         '<div class="ext-row">' +
@@ -760,9 +816,7 @@
             '<div class="ext-title">' + titleEsc + '</div>' +
             '<div class="ext-meta">' + meta + '</div>' +
           '</div>' +
-          '<div class="ext-add">' +
-            '<button class="btn-small btn-primary" data-ext-add="' + i + '">+ Добавить</button>' +
-          '</div>' +
+          '<div class="ext-add">' + addHtml + '</div>' +
         '</div>';
     }
     els.extList.innerHTML = html;
@@ -896,6 +950,7 @@
     els.fReview.value = movie ? (movie.n || "") : "";
     els.fSeason.value = (movie && movie.ep) ? String(movie.ep.sn) : "";
     els.fEpisode.value = (movie && movie.ep) ? String(movie.ep.ch) : "";
+    clearFormError();
     updateCounter();
     els.modalBackdrop.classList.add("open");
     setTimeout(function(){ els.fTitle.focus(); }, 30);
@@ -904,6 +959,7 @@
   function closeModal(){
     els.modalBackdrop.classList.remove("open");
     state.editingId = null;
+    clearFormError();
   }
 
   function updateCounter(){
@@ -913,7 +969,7 @@
   function readForm(){
     var title = els.fTitle.value.trim();
     if(!title){
-      showToast("Укажите название фильма");
+      showFormError("Укажите название фильма");
       els.fTitle.focus();
       return null;
     }
@@ -922,7 +978,7 @@
     if(yearRaw !== ""){
       var yn = parseInt(yearRaw, 10);
       if(isNaN(yn) || yn < 1888 || yn > 2100){
-        showToast("Год должен быть от 1888 до 2100");
+        showFormError("Год должен быть от 1888 до 2100");
         els.fYear.focus();
         return null;
       }
@@ -933,7 +989,7 @@
     if(ratingRaw !== ""){
       var rn = parseInt(ratingRaw, 10);
       if(isNaN(rn) || rn < 1 || rn > 10){
-        showToast("Оценка должна быть от 1 до 10");
+        showFormError("Оценка должна быть от 1 до 10");
         return null;
       }
       rating = rn;
@@ -942,7 +998,7 @@
     var poster = "";
     if(posterRaw !== ""){
       if(!/^https?:\/\//i.test(posterRaw)){
-        showToast("URL постера должен начинаться с http:// или https://");
+        showFormError("URL постера должен начинаться с http:// или https://");
         els.fPoster.focus();
         return null;
       }
@@ -955,17 +1011,25 @@
       var sn = seasonRaw === "" ? 1 : parseInt(seasonRaw, 10);
       var ch = episodeRaw === "" ? 0 : parseInt(episodeRaw, 10);
       if(isNaN(sn) || sn < 1){
-        showToast("Сезон должен быть числом от 1");
+        showFormError("Сезон должен быть числом от 1");
         els.fSeason.focus();
         return null;
       }
       if(isNaN(ch) || ch < 0){
-        showToast("Серия должна быть числом от 0");
+        showFormError("Серия должна быть числом от 0");
         els.fEpisode.focus();
         return null;
       }
       ep = { sn: sn, ch: ch };
     }
+
+    var dup = findDuplicateMovie(title, year, state.editingId);
+    if(dup){
+      showFormError("Этот фильм уже есть в дневнике");
+      els.fTitle.focus();
+      return null;
+    }
+
     var review = els.fReview.value.slice(0, 2000);
     var movie = {
       v: DATA_VERSION,
@@ -997,6 +1061,7 @@
     var wasEditing = !!state.editingId;
     closeModal();
     render();
+    renderExternalResults();
     showToast(wasEditing ? "Фильм обновлён" : "Фильм добавлен");
   }
 
@@ -1005,6 +1070,7 @@
     myMovies = myMovies.filter(function(m){ return m.id !== id; });
     Storage.saveMovies(STORAGE_KEY_MY, myMovies);
     render();
+    renderExternalResults();
     showToast("Фильм удалён");
   }
 
@@ -1136,8 +1202,12 @@
 
   els.fReview.addEventListener("input", updateCounter);
 
+  els.fTitle.addEventListener("input", clearFormError);
+  els.fYear.addEventListener("input", clearFormError);
+
   els.movieForm.addEventListener("submit", function(e){
     e.preventDefault();
+    clearFormError();
     var movie = readForm();
     if(!movie) return;
     saveMovie(movie);
@@ -1164,6 +1234,11 @@
     var idx = parseInt(btn.getAttribute("data-ext-add"), 10);
     if(isNaN(idx) || idx < 0 || idx >= state.externalResults.length) return;
     var r = state.externalResults[idx];
+    if(findDuplicateMovie(r.t, r.y, null)){
+      showToast("Этот фильм уже есть в дневнике");
+      renderExternalResults();
+      return;
+    }
     openModal({
       id: null,
       t: r.t || "",
