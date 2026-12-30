@@ -153,6 +153,12 @@
     padding:4px 9px;border-radius:8px;font-size:11px;font-weight:700;
     background:rgba(14,17,22,.78);color:var(--text);border:1px solid var(--line);
   }
+  .ep-badge{
+    position:absolute;bottom:10px;left:10px;
+    padding:4px 9px;border-radius:8px;font-size:12px;font-weight:800;
+    background:rgba(91,140,255,.9);color:#fff;
+    box-shadow:0 2px 6px rgba(0,0,0,.35);
+  }
   .card-body{padding:12px;display:flex;flex-direction:column;gap:6px;flex:1}
   .title{font-weight:700;font-size:15px;line-height:1.3;word-break:break-word}
   .meta{font-size:12.5px;color:var(--muted)}
@@ -161,7 +167,7 @@
     border-left:3px solid var(--accent);padding:6px 8px;border-radius:6px;
     max-height:72px;overflow:hidden;white-space:pre-wrap;word-break:break-word;
   }
-  .card-actions{display:flex;gap:8px;margin-top:auto;padding-top:8px}
+  .card-actions{display:flex;gap:8px;margin-top:auto;padding-top:8px;flex-wrap:wrap}
 
   .empty{
     text-align:center;color:var(--muted);padding:48px 16px;font-size:15px;
@@ -191,6 +197,7 @@
   .field textarea{min-height:96px;resize:vertical}
   .counter{font-size:12px;color:var(--muted);text-align:right;margin-top:4px}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row2-ep{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
   .checkbox-row{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text)}
   .checkbox-row input{width:18px;height:18px;accent-color:var(--accent)}
@@ -211,6 +218,7 @@
   @media (max-width:520px){
     .logo{font-size:22px}
     .row2{grid-template-columns:1fr}
+    .row2-ep{grid-template-columns:1fr}
     .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
   }
 </style>
@@ -310,6 +318,18 @@
         <textarea id="fReview" maxlength="2000" placeholder="Что запомнилось?"></textarea>
         <div class="counter" id="reviewCounter">0 / 2000</div>
       </div>
+      <div class="row2-ep">
+        <div class="field">
+          <label for="fSeason">Сезон</label>
+          <input type="number" id="fSeason" min="1" placeholder="1">
+          <div class="hint">Оставь пустым для фильма</div>
+        </div>
+        <div class="field">
+          <label for="fEpisode">Серия</label>
+          <input type="number" id="fEpisode" min="0" placeholder="0">
+          <div class="hint">Оставь пустым для фильма</div>
+        </div>
+      </div>
       <div class="modal-actions">
         <button type="button" id="btnCancel">Отмена</button>
         <button type="submit" class="btn-primary" id="btnSave">Сохранить</button>
@@ -388,9 +408,19 @@
     }
   };
 
+  function normalizeEp(ep){
+    if(ep === null || ep === undefined) return null;
+    if(typeof ep !== "object") return null;
+    var sn = parseInt(ep.sn, 10);
+    var ch = parseInt(ep.ch, 10);
+    if(isNaN(sn) || sn < 1) sn = 1;
+    if(isNaN(ch) || ch < 0) ch = 0;
+    return { sn: sn, ch: ch };
+  }
+
   function normalizeMovie(m){
     m = (m && typeof m === "object") ? m : {};
-    return {
+    var out = {
       v: DATA_VERSION,
       id: typeof m.id === "string" && m.id ? m.id : genId(),
       t: typeof m.t === "string" ? m.t : "",
@@ -401,6 +431,9 @@
       d: typeof m.d === "string" ? m.d : "",
       n: typeof m.n === "string" ? m.n.slice(0,2000) : ""
     };
+    var ep = normalizeEp(m.ep);
+    if(ep) out.ep = ep;
+    return out;
   }
 
   function safePosterUrl(u){
@@ -489,6 +522,8 @@
     fDate: document.getElementById("fDate"),
     fPoster: document.getElementById("fPoster"),
     fReview: document.getElementById("fReview"),
+    fSeason: document.getElementById("fSeason"),
+    fEpisode: document.getElementById("fEpisode"),
     reviewCounter: document.getElementById("reviewCounter"),
     btnAdd: document.getElementById("btnAdd"),
     btnCancel: document.getElementById("btnCancel"),
@@ -606,6 +641,11 @@
       var statusText = (m.s === "plan") ? "В планах" : "Посмотрел";
       var statusHtml = '<div class="status-tag">' + statusText + '</div>';
 
+      var epBadgeHtml = "";
+      if(m.ep){
+        epBadgeHtml = '<div class="ep-badge">С' + m.ep.sn + ' · Э' + m.ep.ch + '</div>';
+      }
+
       var metaParts = [];
       if(m.y !== null) metaParts.push(String(m.y));
       if(m.d) metaParts.push(escapeHtml(m.d));
@@ -622,12 +662,13 @@
           '<div class="card-actions">' +
             '<button class="btn-small" data-action="edit" data-id="' + escapeHtml(m.id) + '">Изменить</button>' +
             '<button class="btn-small btn-danger" data-action="delete" data-id="' + escapeHtml(m.id) + '">Удалить</button>' +
+            (m.ep ? '<button class="btn-small btn-primary" data-action="inc-ep" data-id="' + escapeHtml(m.id) + '">+1 серия</button>' : '') +
           '</div>';
       }
 
       html +=
         '<div class="card" data-id="' + escapeHtml(m.id) + '">' +
-          '<div class="poster">' + posterHtml + badgeHtml + statusHtml + '</div>' +
+          '<div class="poster">' + posterHtml + badgeHtml + statusHtml + epBadgeHtml + '</div>' +
           '<div class="card-body">' +
             '<div class="title">' + titleEsc + '</div>' +
             metaHtml +
@@ -853,6 +894,8 @@
     els.fDate.value = movie ? (movie.d || "") : "";
     els.fPoster.value = movie ? (movie.p || "") : "";
     els.fReview.value = movie ? (movie.n || "") : "";
+    els.fSeason.value = (movie && movie.ep) ? String(movie.ep.sn) : "";
+    els.fEpisode.value = (movie && movie.ep) ? String(movie.ep.ch) : "";
     updateCounter();
     els.modalBackdrop.classList.add("open");
     setTimeout(function(){ els.fTitle.focus(); }, 30);
@@ -905,8 +948,26 @@
       }
       poster = posterRaw;
     }
+    var seasonRaw = els.fSeason.value.trim();
+    var episodeRaw = els.fEpisode.value.trim();
+    var ep = null;
+    if(seasonRaw !== "" || episodeRaw !== ""){
+      var sn = seasonRaw === "" ? 1 : parseInt(seasonRaw, 10);
+      var ch = episodeRaw === "" ? 0 : parseInt(episodeRaw, 10);
+      if(isNaN(sn) || sn < 1){
+        showToast("Сезон должен быть числом от 1");
+        els.fSeason.focus();
+        return null;
+      }
+      if(isNaN(ch) || ch < 0){
+        showToast("Серия должна быть числом от 0");
+        els.fEpisode.focus();
+        return null;
+      }
+      ep = { sn: sn, ch: ch };
+    }
     var review = els.fReview.value.slice(0, 2000);
-    return {
+    var movie = {
       v: DATA_VERSION,
       id: state.editingId || genId(),
       t: title,
@@ -917,6 +978,8 @@
       d: els.fDate.value || "",
       n: review
     };
+    if(ep) movie.ep = ep;
+    return movie;
   }
 
   function saveMovie(movie){
@@ -952,10 +1015,19 @@
     return null;
   }
 
+  function incrementEpisode(id){
+    var m = findMyMovie(id);
+    if(!m || !m.ep) return;
+    m.ep.ch = m.ep.ch + 1;
+    Storage.saveMovies(STORAGE_KEY_MY, myMovies);
+    render();
+    showToast("Прогресс: С" + m.ep.sn + " · Э" + m.ep.ch);
+  }
+
   function exportJson(){
     var includeReviews = els.chkReviews.checked;
     var data = myMovies.map(function(m){
-      return {
+      var out = {
         v: DATA_VERSION,
         id: m.id,
         t: m.t,
@@ -966,6 +1038,8 @@
         d: m.d,
         n: includeReviews ? m.n : ""
       };
+      if(m.ep) out.ep = { sn: m.ep.sn, ch: m.ep.ch };
+      return out;
     });
     var blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
     var url = URL.createObjectURL(blob);
@@ -1079,6 +1153,8 @@
       if(movie) openModal(movie);
     }else if(action === "delete"){
       deleteMovie(id);
+    }else if(action === "inc-ep"){
+      incrementEpisode(id);
     }
   });
 
