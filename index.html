@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кинодневник v1.0</title>
+<style>
+  :root{
+    --bg:#0e1116;
+    --bg2:#151a22;
+    --card:#1b212b;
+    --card2:#222a36;
+    --line:#2b3442;
+    --text:#e8edf5;
+    --muted:#93a0b4;
+    --accent:#5b8cff;
+    --accent2:#a86bff;
+    --green:#3ddc84;
+    --amber:#ffb020;
+    --red:#ff5470;
+    --radius:14px;
+    --shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 500px at 10% -10%, rgba(91,140,255,.16), transparent 60%),
+      radial-gradient(800px 500px at 100% 0%, rgba(168,107,255,.14), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,Arial,sans-serif;
+    min-height:100vh;
+    line-height:1.45;
+    padding-bottom:60px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:24px 16px 0}
+  header.top{
+    display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;
+    margin-bottom:18px;
+  }
+  .logo{
+    font-size:26px;font-weight:800;letter-spacing:.3px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .logo small{font-size:12px;color:var(--muted);font-weight:600;-webkit-text-fill-color:var(--muted)}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button, .btn{
+    font:inherit;cursor:pointer;border:1px solid var(--line);
+    background:var(--card);color:var(--text);
+    padding:9px 14px;border-radius:10px;transition:.15s;
+  }
+  button:hover,.btn:hover{background:var(--card2);border-color:#3a4658}
+  .btn-primary{
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    border:none;color:#fff;font-weight:700;
+  }
+  .btn-primary:hover{filter:brightness(1.08)}
+  .btn-danger{color:var(--red);border-color:rgba(255,84,112,.35)}
+  .btn-danger:hover{background:rgba(255,84,112,.12)}
+  .btn-small{padding:6px 10px;font-size:13px}
+
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+  .tab{
+    padding:8px 16px;border-radius:999px;border:1px solid var(--line);
+    background:var(--card);color:var(--muted);font-weight:600;font-size:14px;
+  }
+  .tab.active{
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    color:#fff;border-color:transparent;
+  }
+  .tab .cnt{opacity:.75;font-weight:700;margin-left:6px}
+
+  .searchrow{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center}
+  .searchrow input[type=search]{
+    flex:1;min-width:200px;padding:11px 14px;border-radius:10px;
+    border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;
+  }
+  .searchrow input[type=search]:focus{outline:2px solid var(--accent);border-color:transparent}
+
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+    gap:16px;
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow);
+    transition:transform .15s, border-color .15s;
+  }
+  .card:hover{transform:translateY(-2px);border-color:#3a4658}
+  .poster{
+    position:relative;width:100%;aspect-ratio:2/3;background:#0b0f15;overflow:hidden;
+  }
+  .poster img{width:100%;height:100%;object-fit:cover;display:block}
+  .placeholder{
+    width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+    padding:12px;text-align:center;font-weight:700;font-size:15px;
+    color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);word-break:break-word;
+  }
+  .badge{
+    position:absolute;top:10px;left:10px;
+    padding:4px 9px;border-radius:8px;font-size:13px;font-weight:800;
+    color:#0e1116;background:var(--muted);
+  }
+  .badge.high{background:var(--green)}
+  .badge.mid{background:var(--amber)}
+  .badge.low{background:var(--red)}
+  .status-tag{
+    position:absolute;top:10px;right:10px;
+    padding:4px 9px;border-radius:8px;font-size:11px;font-weight:700;
+    background:rgba(14,17,22,.78);color:var(--text);border:1px solid var(--line);
+  }
+  .card-body{padding:12px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .title{font-weight:700;font-size:15px;line-height:1.3;word-break:break-word}
+  .meta{font-size:12.5px;color:var(--muted)}
+  .review{
+    font-size:12.5px;color:#b9c4d6;background:var(--bg2);
+    border-left:3px solid var(--accent);padding:6px 8px;border-radius:6px;
+    max-height:72px;overflow:hidden;white-space:pre-wrap;word-break:break-word;
+  }
+  .card-actions{display:flex;gap:8px;margin-top:auto;padding-top:8px}
+
+  .empty{
+    text-align:center;color:var(--muted);padding:48px 16px;font-size:15px;
+    border:1px dashed var(--line);border-radius:var(--radius);background:var(--bg2);
+  }
+
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(4,7,11,.72);backdrop-filter:blur(3px);
+    display:none;align-items:center;justify-content:center;padding:16px;z-index:50;
+  }
+  .modal-backdrop.open{display:flex}
+  .modal{
+    width:100%;max-width:560px;max-height:92vh;overflow:auto;
+    background:var(--card);border:1px solid var(--line);border-radius:18px;
+    box-shadow:var(--shadow);padding:20px;
+  }
+  .modal h2{margin:0 0 16px;font-size:20px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  .field input,.field select,.field textarea{
+    width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--bg2);color:var(--text);font:inherit;
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{
+    outline:2px solid var(--accent);border-color:transparent;
+  }
+  .field textarea{min-height:96px;resize:vertical}
+  .counter{font-size:12px;color:var(--muted);text-align:right;margin-top:4px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+  .checkbox-row{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text)}
+  .checkbox-row input{width:18px;height:18px;accent-color:var(--accent)}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+  footer{
+    text-align:center;color:var(--muted);font-size:13px;
+    margin-top:40px;padding:18px 16px;border-top:1px solid var(--line);
+  }
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--card2);border:1px solid var(--line);color:var(--text);
+    padding:11px 18px;border-radius:10px;box-shadow:var(--shadow);
+    opacity:0;pointer-events:none;transition:.25s;z-index:80;font-size:14px;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:520px){
+    .logo{font-size:22px}
+    .row2{grid-template-columns:1fr}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo">Кинодневник <small>v1.0</small></div>
+    <div class="toolbar">
+      <button id="btnAdd" class="btn-primary">+ Добавить фильм</button>
+      <button id="btnExport">Экспорт .json</button>
+      <label class="checkbox-row" title="Если снять галочку, рецензии не попадут в файл">
+        <input type="checkbox" id="chkReviews" checked>
+        <span>Включить мои рецензии</span>
+      </label>
+      <button id="btnImport">Импорт .json</button>
+      <input type="file" id="fileImport" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="all">Все <span class="cnt" id="cntAll">0</span></button>
+    <button class="tab" data-tab="watched">Посмотрел <span class="cnt" id="cntWatched">0</span></button>
+    <button class="tab" data-tab="plan">В планах <span class="cnt" id="cntPlan">0</span></button>
+    <button class="tab" data-tab="friend">От друга <span class="cnt" id="cntFriend">0</span></button>
+  </nav>
+
+  <div class="searchrow">
+    <input type="search" id="search" placeholder="Поиск по названию в активной вкладке…" autocomplete="off">
+  </div>
+
+  <main id="content"></main>
+
+  <footer>Кинодневник v1.0</footer>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">Добавить фильм</h2>
+    <form id="movieForm" novalidate>
+      <div class="field">
+        <label for="fTitle">Название *</label>
+        <input type="text" id="fTitle" maxlength="200" required placeholder="Например: Интерстеллар">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="fYear">Год</label>
+          <input type="number" id="fYear" min="1888" max="2100" placeholder="2014">
+        </div>
+        <div class="field">
+          <label for="fStatus">Статус</label>
+          <select id="fStatus">
+            <option value="watched">Посмотрел</option>
+            <option value="plan">В планах</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="fRating">Оценка</label>
+          <select id="fRating">
+            <option value="">Без оценки</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fDate">Дата просмотра</label>
+          <input type="date" id="fDate">
+        </div>
+      </div>
+      <div class="field">
+        <label for="fPoster">URL постера (http/https)</label>
+        <input type="url" id="fPoster" placeholder="https://example.com/poster.jpg">
+        <div class="hint">Если URL пустой или картинка не загрузилась — покажем заглушку.</div>
+      </div>
+      <div class="field">
+        <label for="fReview">Личная рецензия</label>
+        <textarea id="fReview" maxlength="2000" placeholder="Что запомнилось?"></textarea>
+        <div class="counter" id="reviewCounter">0 / 2000</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btnCancel">Отмена</button>
+        <button type="submit" class="btn-primary" id="btnSave">Сохранить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY_MY = "kinodnevnik_v1_my";
+  var STORAGE_KEY_FRIEND = "kinodnevnik_v1_friend";
+  var DATA_VERSION = 1;
+
+  var Storage = {
+    loadMovies: function(key){
+      try{
+        var raw = localStorage.getItem(key);
+        if(!raw) return null;
+        var parsed = JSON.parse(raw);
+        if(!Array.isArray(parsed)) return null;
+        return parsed.map(normalizeMovie);
+      }catch(e){
+        return null;
+      }
+    },
+    saveMovies: function(key, list){
+      try{
+        localStorage.setItem(key, JSON.stringify(list));
+        return true;
+      }catch(e){
+        return false;
+      }
+    }
+  };
+
+  function normalizeMovie(m){
+    m = (m && typeof m === "object") ? m : {};
+    return {
+      v: DATA_VERSION,
+      id: typeof m.id === "string" && m.id ? m.id : genId(),
+      t: typeof m.t === "string" ? m.t : "",
+      y: (typeof m.y === "number" && isFinite(m.y)) ? Math.round(m.y) : null,
+      p: safePosterUrl(m.p),
+      s: (m.s === "plan") ? "plan" : "watched",
+      r: (typeof m.r === "number" && m.r >= 1 && m.r <= 10) ? Math.round(m.r) : null,
+      d: typeof m.d === "string" ? m.d : "",
+      n: typeof m.n === "string" ? m.n.slice(0,2000) : ""
+    };
+  }
+
+  function safePosterUrl(u){
+    if(typeof u !== "string") return "";
+    var s = u.trim();
+    if(/^https?:\/\//i.test(s)) return s;
+    return "";
+  }
+
+  function genId(){
+    return "m" + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+  }
+
+  function escapeHtml(str){
+    return String(str == null ? "" : str)
+      .replace(/&/g,"&amp;")
+      .replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;")
+      .replace(/'/g,"&#39;");
+  }
+
+  function seedMovies(){
+    return [
+      {
+        v: DATA_VERSION, id: genId(),
+        t: "Интерстеллар", y: 2014,
+        p: "", s: "watched", r: 10, d: "2024-03-14",
+        n: "Масштабная история о времени, любви и космосе."
+      },
+      {
+        v: DATA_VERSION, id: genId(),
+        t: "Дюна", y: 2021,
+        p: "", s: "watched", r: 8, d: "2024-05-02",
+        n: "Визуально мощная экранизация, отличный звук и атмосфера."
+      },
+      {
+        v: DATA_VERSION, id: genId(),
+        t: "Бегущий по лезвию 2049", y: 2017,
+        p: "", s: "plan", r: null, d: "",
+        n: ""
+      }
+    ];
+  }
+
+  var myMovies = Storage.loadMovies(STORAGE_KEY_MY);
+  if(myMovies === null){
+    myMovies = seedMovies();
+    Storage.saveMovies(STORAGE_KEY_MY, myMovies);
+  }
+  var friendMovies = Storage.loadMovies(STORAGE_KEY_FRIEND) || [];
+
+  var state = {
+    tab: "all",
+    query: "",
+    editingId: null
+  };
+
+  var els = {
+    tabs: document.getElementById("tabs"),
+    content: document.getElementById("content"),
+    search: document.getElementById("search"),
+    cntAll: document.getElementById("cntAll"),
+    cntWatched: document.getElementById("cntWatched"),
+    cntPlan: document.getElementById("cntPlan"),
+    cntFriend: document.getElementById("cntFriend"),
+    modalBackdrop: document.getElementById("modalBackdrop"),
+    modalTitle: document.getElementById("modalTitle"),
+    movieForm: document.getElementById("movieForm"),
+    fTitle: document.getElementById("fTitle"),
+    fYear: document.getElementById("fYear"),
+    fStatus: document.getElementById("fStatus"),
+    fRating: document.getElementById("fRating"),
+    fDate: document.getElementById("fDate"),
+    fPoster: document.getElementById("fPoster"),
+    fReview: document.getElementById("fReview"),
+    reviewCounter: document.getElementById("reviewCounter"),
+    btnAdd: document.getElementById("btnAdd"),
+    btnCancel: document.getElementById("btnCancel"),
+    btnExport: document.getElementById("btnExport"),
+    btnImport: document.getElementById("btnImport"),
+    fileImport: document.getElementById("fileImport"),
+    chkReviews: document.getElementById("chkReviews"),
+    toast: document.getElementById("toast")
+  };
+
+  var toastTimer = null;
+  function showToast(msg){
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){
+      els.toast.classList.remove("show");
+    }, 2200);
+  }
+
+  function ratingClass(r){
+    if(r === null) return "";
+    if(r >= 8) return "high";
+    if(r >= 5) return "mid";
+    return "low";
+  }
+
+  function placeholderGradient(title){
+    var str = String(title || "Без названия");
+    var h = 0;
+    for(var i = 0; i < str.length; i++){
+      h = (h * 31 + str.charCodeAt(i)) % 360;
+    }
+    var h2 = (h + 55) % 360;
+    return "linear-gradient(135deg,hsl(" + h + ",65%,42%),hsl(" + h2 + ",70%,28%))";
+  }
+
+  function isSafeHttpUrl(u){
+    return /^https?:\/\//i.test(String(u || ""));
+  }
+
+  function getActiveList(){
+    if(state.tab === "friend") return friendMovies;
+    if(state.tab === "watched") return myMovies.filter(function(m){ return m.s === "watched"; });
+    if(state.tab === "plan") return myMovies.filter(function(m){ return m.s === "plan"; });
+    return myMovies.slice();
+  }
+
+  function filterList(list){
+    var q = state.query.trim().toLowerCase();
+    if(!q) return list;
+    return list.filter(function(m){
+      return (m.t || "").toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  function render(){
+    els.cntAll.textContent = String(myMovies.length);
+    els.cntWatched.textContent = String(myMovies.filter(function(m){ return m.s === "watched"; }).length);
+    els.cntPlan.textContent = String(myMovies.filter(function(m){ return m.s === "plan"; }).length);
+    els.cntFriend.textContent = String(friendMovies.length);
+
+    Array.prototype.forEach.call(els.tabs.querySelectorAll(".tab"), function(t){
+      if(t.getAttribute("data-tab") === state.tab) t.classList.add("active");
+      else t.classList.remove("active");
+    });
+
+    var list = filterList(getActiveList());
+    if(list.length === 0){
+      var msg = state.query.trim()
+        ? "Ничего не найдено по запросу «" + escapeHtml(state.query.trim()) + "»."
+        : (state.tab === "friend"
+            ? "Вкладка «От друга» пока пуста. Нажмите «Импорт .json», чтобы загрузить чужой список."
+            : "Здесь пока нет фильмов. Нажмите «+ Добавить фильм».");
+      els.content.innerHTML = '<div class="empty">' + msg + '</div>';
+      return;
+    }
+
+    var isFriend = (state.tab === "friend");
+    var html = '<div class="grid">';
+    for(var i = 0; i < list.length; i++){
+      var m = list[i];
+      var titleEsc = escapeHtml(m.t || "Без названия");
+      var posterHtml;
+      if(isSafeHttpUrl(m.p)){
+        posterHtml =
+          '<img src="' + escapeHtml(m.p) + '" alt="' + titleEsc + '" loading="lazy" ' +
+          'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+          '<div class="placeholder" style="display:none;background:' + placeholderGradient(m.t) + '">' +
+          titleEsc + '</div>';
+      }else{
+        posterHtml =
+          '<div class="placeholder" style="display:flex;background:' + placeholderGradient(m.t) + '">' +
+          titleEsc + '</div>';
+      }
+
+      var badgeHtml = "";
+      if(m.r !== null){
+        badgeHtml = '<div class="badge ' + ratingClass(m.r) + '">' + m.r + '/10</div>';
+      }
+
+      var statusText = (m.s === "plan") ? "В планах" : "Посмотрел";
+      var statusHtml = '<div class="status-tag">' + statusText + '</div>';
+
+      var metaParts = [];
+      if(m.y !== null) metaParts.push(String(m.y));
+      if(m.d) metaParts.push(escapeHtml(m.d));
+      var metaHtml = metaParts.length ? '<div class="meta">' + metaParts.join(" • ") + '</div>' : "";
+
+      var reviewHtml = "";
+      if(m.n && m.n.trim()){
+        reviewHtml = '<div class="review">' + escapeHtml(m.n) + '</div>';
+      }
+
+      var actionsHtml = "";
+      if(!isFriend){
+        actionsHtml =
+          '<div class="card-actions">' +
+            '<button class="btn-small" data-action="edit" data-id="' + escapeHtml(m.id) + '">Изменить</button>' +
+            '<button class="btn-small btn-danger" data-action="delete" data-id="' + escapeHtml(m.id) + '">Удалить</button>' +
+          '</div>';
+      }
+
+      html +=
+        '<div class="card" data-id="' + escapeHtml(m.id) + '">' +
+          '<div class="poster">' + posterHtml + badgeHtml + statusHtml + '</div>' +
+          '<div class="card-body">' +
+            '<div class="title">' + titleEsc + '</div>' +
+            metaHtml +
+            reviewHtml +
+            actionsHtml +
+          '</div>' +
+        '</div>';
+    }
+    html += '</div>';
+    els.content.innerHTML = html;
+  }
+
+  function openModal(movie){
+    state.editingId = movie ? movie.id : null;
+    els.modalTitle.textContent = movie ? "Изменить фильм" : "Добавить фильм";
+    els.fTitle.value = movie ? (movie.t || "") : "";
+    els.fYear.value = (movie && movie.y !== null) ? String(movie.y) : "";
+    els.fStatus.value = movie ? movie.s : "watched";
+    els.fRating.value = (movie && movie.r !== null) ? String(movie.r) : "";
+    els.fDate.value = movie ? (movie.d || "") : "";
+    els.fPoster.value = movie ? (movie.p || "") : "";
+    els.fReview.value = movie ? (movie.n || "") : "";
+    updateCounter();
+    els.modalBackdrop.classList.add("open");
+    setTimeout(function(){ els.fTitle.focus(); }, 30);
+  }
+
+  function closeModal(){
+    els.modalBackdrop.classList.remove("open");
+    state.editingId = null;
+  }
+
+  function updateCounter(){
+    els.reviewCounter.textContent = els.fReview.value.length + " / 2000";
+  }
+
+  function readForm(){
+    var title = els.fTitle.value.trim();
+    if(!title){
+      showToast("Укажите название фильма");
+      els.fTitle.focus();
+      return null;
+    }
+    var yearRaw = els.fYear.value.trim();
+    var year = null;
+    if(yearRaw !== ""){
+      var yn = parseInt(yearRaw, 10);
+      if(isNaN(yn) || yn < 1888 || yn > 2100){
+        showToast("Год должен быть от 1888 до 2100");
+        els.fYear.focus();
+        return null;
+      }
+      year = yn;
+    }
+    var ratingRaw = els.fRating.value;
+    var rating = null;
+    if(ratingRaw !== ""){
+      var rn = parseInt(ratingRaw, 10);
+      if(isNaN(rn) || rn < 1 || rn > 10){
+        showToast("Оценка должна быть от 1 до 10");
+        return null;
+      }
+      rating = rn;
+    }
+    var posterRaw = els.fPoster.value.trim();
+    var poster = "";
+    if(posterRaw !== ""){
+      if(!/^https?:\/\//i.test(posterRaw)){
+        showToast("URL постера должен начинаться с http:// или https://");
+        els.fPoster.focus();
+        return null;
+      }
+      poster = posterRaw;
+    }
+    var review = els.fReview.value.slice(0, 2000);
+    return {
+      v: DATA_VERSION,
+      id: state.editingId || genId(),
+      t: title,
+      y: year,
+      p: poster,
+      s: els.fStatus.value === "plan" ? "plan" : "watched",
+      r: rating,
+      d: els.fDate.value || "",
+      n: review
+    };
+  }
+
+  function saveMovie(movie){
+    if(state.editingId){
+      for(var i = 0; i < myMovies.length; i++){
+        if(myMovies[i].id === state.editingId){
+          myMovies[i] = movie;
+          break;
+        }
+      }
+    }else{
+      myMovies.unshift(movie);
+    }
+    Storage.saveMovies(STORAGE_KEY_MY, myMovies);
+    closeModal();
+    render();
+    showToast(state.editingId ? "Фильм обновлён" : "Фильм добавлен");
+  }
+
+  function deleteMovie(id){
+    if(!confirm("Удалить этот фильм из дневника?")) return;
+    myMovies = myMovies.filter(function(m){ return m.id !== id; });
+    Storage.saveMovies(STORAGE_KEY_MY, myMovies);
+    render();
+    showToast("Фильм удалён");
+  }
+
+  function findMyMovie(id){
+    for(var i = 0; i < myMovies.length; i++){
+      if(myMovies[i].id === id) return myMovies[i];
+    }
+    return null;
+  }
+
+  function exportJson(){
+    var includeReviews = els.chkReviews.checked;
+    var data = myMovies.map(function(m){
+      return {
+        v: DATA_VERSION,
+        id: m.id,
+        t: m.t,
+        y: m.y,
+        p: m.p,
+        s: m.s,
+        r: m.r,
+        d: m.d,
+        n: includeReviews ? m.n : ""
+      };
+    });
+    var blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    var stamp = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = "kinodnevnik-" + stamp + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    showToast("Экспортировано фильмов: " + data.length);
+  }
+
+  function handleImportFile(file){
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var parsed = JSON.parse(String(reader.result));
+        if(!Array.isArray(parsed)){
+          showToast("Файл должен содержать массив фильмов");
+          return;
+        }
+        var incoming = parsed.map(function(item){
+          var m = normalizeMovie(item);
+          m.id = genId();
+          return m;
+        });
+        if(incoming.length === 0){
+          showToast("В файле нет фильмов");
+          return;
+        }
+        friendMovies = incoming;
+        Storage.saveMovies(STORAGE_KEY_FRIEND, friendMovies);
+        state.tab = "friend";
+        state.query = "";
+        els.search.value = "";
+        render();
+        showToast("Загружено из файла: " + incoming.length);
+      }catch(e){
+        showToast("Не удалось прочитать JSON");
+      }
+    };
+    reader.onerror = function(){
+      showToast("Ошибка чтения файла");
+    };
+    reader.readAsText(file, "utf-8");
+  }
+
+  els.tabs.addEventListener("click", function(e){
+    var btn = e.target.closest(".tab");
+    if(!btn) return;
+    state.tab = btn.getAttribute("data-tab");
+    render();
+  });
+
+  els.search.addEventListener("input", function(){
+    state.query = els.search.value;
+    render();
+  });
+
+  els.btnAdd.addEventListener("click", function(){
+    openModal(null);
+  });
+
+  els.btnCancel.addEventListener("click", closeModal);
+
+  els.modalBackdrop.addEventListener("click", function(e){
+    if(e.target === els.modalBackdrop) closeModal();
+  });
+
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape" && els.modalBackdrop.classList.contains("open")){
+      closeModal();
+    }
+  });
+
+  els.fReview.addEventListener("input", updateCounter);
+
+  els.movieForm.addEventListener("submit", function(e){
+    e.preventDefault();
+    var movie = readForm();
+    if(!movie) return;
+    saveMovie(movie);
+  });
+
+  els.content.addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-action]");
+    if(!btn) return;
+    var action = btn.getAttribute("data-action");
+    var id = btn.getAttribute("data-id");
+    if(action === "edit"){
+      var movie = findMyMovie(id);
+      if(movie) openModal(movie);
+    }else if(action === "delete"){
+      deleteMovie(id);
+    }
+  });
+
+  els.btnExport.addEventListener("click", exportJson);
+
+  els.btnImport.addEventListener("click", function(){
+    els.fileImport.value = "";
+    els.fileImport.click();
+  });
+
+  els.fileImport.addEventListener("change", function(){
+    if(els.fileImport.files && els.fileImport.files[0]){
+      handleImportFile(els.fileImport.files[0]);
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
