@@ -72,12 +72,45 @@
   }
   .tab .cnt{opacity:.75;font-weight:700;margin-left:6px}
 
-  .searchrow{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center}
+  .searchrow{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;align-items:center}
   .searchrow input[type=search]{
     flex:1;min-width:200px;padding:11px 14px;border-radius:10px;
     border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;
   }
   .searchrow input[type=search]:focus{outline:2px solid var(--accent);border-color:transparent}
+  .btn-apikey{white-space:nowrap;font-size:13px;padding:9px 12px}
+
+  .ext-results{
+    display:none;margin:0 0 18px;border:1px solid var(--line);border-radius:var(--radius);
+    background:var(--bg2);overflow:hidden;
+  }
+  .ext-results.open{display:block}
+  .ext-head{
+    padding:8px 12px;font-size:12.5px;color:var(--muted);
+    border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;
+  }
+  .ext-status{padding:12px;font-size:13.5px;color:var(--muted)}
+  .ext-status.err{color:var(--red)}
+  .ext-list{display:flex;flex-direction:column}
+  .ext-row{
+    display:flex;gap:12px;align-items:center;padding:10px 12px;
+    border-bottom:1px solid var(--line);
+  }
+  .ext-row:last-child{border-bottom:none}
+  .ext-mini{
+    width:46px;height:69px;flex:0 0 46px;border-radius:8px;overflow:hidden;
+    background:#0b0f15;display:flex;align-items:center;justify-content:center;
+  }
+  .ext-mini img{width:100%;height:100%;object-fit:cover;display:block}
+  .ext-mini .mini-ph{
+    width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:800;color:#fff;text-align:center;padding:4px;
+    text-shadow:0 1px 3px rgba(0,0,0,.55);word-break:break-word;
+  }
+  .ext-info{flex:1;min-width:0}
+  .ext-title{font-weight:700;font-size:14.5px;word-break:break-word}
+  .ext-meta{font-size:12.5px;color:var(--muted)}
+  .ext-add{flex:0 0 auto}
 
   .grid{
     display:grid;
@@ -199,6 +232,16 @@
 
   <div class="searchrow">
     <input type="search" id="search" placeholder="Поиск по названию в активной вкладке…" autocomplete="off">
+    <button class="btn-apikey" id="btnApiKey" title="Настроить ключ Kinopoisk API Unofficial">API-ключ</button>
+  </div>
+
+  <div class="ext-results" id="extResults">
+    <div class="ext-head">
+      <span>Результаты внешнего поиска</span>
+      <span id="extHeadRight"></span>
+    </div>
+    <div class="ext-status" id="extStatus" style="display:none"></div>
+    <div class="ext-list" id="extList"></div>
   </div>
 
   <main id="content"></main>
@@ -267,6 +310,22 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="apiKeyBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="apiKeyTitle">
+    <h2 id="apiKeyTitle">Ключ Kinopoisk API Unofficial</h2>
+    <div class="field">
+      <label for="fApiKey">API-токен</label>
+      <input type="password" id="fApiKey" placeholder="Вставьте ваш X-API-KEY" autocomplete="off">
+      <div class="hint">Ключ хранится только в вашем браузере (localStorage) и не отправляется никуда, кроме kinopoiskapiunofficial.tech.</div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" id="btnApiKeyClear" class="btn-danger">Очистить</button>
+      <button type="button" id="btnApiKeyCancel">Отмена</button>
+      <button type="button" id="btnApiKeySave" class="btn-primary">Сохранить</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -275,7 +334,9 @@
 
   var STORAGE_KEY_MY = "kinodnevnik_v1_my";
   var STORAGE_KEY_FRIEND = "kinodnevnik_v1_friend";
+  var STORAGE_KEY_API = "kinodnevnik_v1_apikey";
   var DATA_VERSION = 1;
+  var EXTERNAL_ENDPOINT = "https://kinopoiskapiunofficial.tech/api/v2.1/films/search-by-keyword";
 
   var Storage = {
     loadMovies: function(key){
@@ -292,6 +353,26 @@
     saveMovies: function(key, list){
       try{
         localStorage.setItem(key, JSON.stringify(list));
+        return true;
+      }catch(e){
+        return false;
+      }
+    },
+    loadApiKey: function(){
+      try{
+        var k = localStorage.getItem(STORAGE_KEY_API);
+        return (typeof k === "string" && k.trim()) ? k.trim() : "";
+      }catch(e){
+        return "";
+      }
+    },
+    saveApiKey: function(key){
+      try{
+        if(key && String(key).trim()){
+          localStorage.setItem(STORAGE_KEY_API, String(key).trim());
+        }else{
+          localStorage.removeItem(STORAGE_KEY_API);
+        }
         return true;
       }catch(e){
         return false;
@@ -367,13 +448,23 @@
   var state = {
     tab: "all",
     query: "",
-    editingId: null
+    editingId: null,
+    externalLoading: false,
+    externalResults: [],
+    externalError: "",
+    externalHint: "",
+    externalQuery: ""
   };
 
   var els = {
     tabs: document.getElementById("tabs"),
     content: document.getElementById("content"),
     search: document.getElementById("search"),
+    btnApiKey: document.getElementById("btnApiKey"),
+    extResults: document.getElementById("extResults"),
+    extHeadRight: document.getElementById("extHeadRight"),
+    extStatus: document.getElementById("extStatus"),
+    extList: document.getElementById("extList"),
     cntAll: document.getElementById("cntAll"),
     cntWatched: document.getElementById("cntWatched"),
     cntPlan: document.getElementById("cntPlan"),
@@ -395,6 +486,11 @@
     btnImport: document.getElementById("btnImport"),
     fileImport: document.getElementById("fileImport"),
     chkReviews: document.getElementById("chkReviews"),
+    apiKeyBackdrop: document.getElementById("apiKeyBackdrop"),
+    fApiKey: document.getElementById("fApiKey"),
+    btnApiKeySave: document.getElementById("btnApiKeySave"),
+    btnApiKeyClear: document.getElementById("btnApiKeyClear"),
+    btnApiKeyCancel: document.getElementById("btnApiKeyCancel"),
     toast: document.getElementById("toast")
   };
 
@@ -526,13 +622,206 @@
     els.content.innerHTML = html;
   }
 
+  function renderExternalResults(){
+    var show = false;
+    var q = state.externalQuery.trim();
+    if(q.length >= 2){
+      if(state.externalError || state.externalLoading || state.externalHint || state.externalResults.length > 0){
+        show = true;
+      }
+    }
+
+    if(!show){
+      els.extResults.classList.remove("open");
+      els.extStatus.style.display = "none";
+      els.extList.innerHTML = "";
+      els.extHeadRight.textContent = "";
+      return;
+    }
+
+    els.extResults.classList.add("open");
+    els.extHeadRight.textContent = q ? ("запрос: " + escapeHtml(q)) : "";
+
+    var statusEl = els.extStatus;
+    if(state.externalError){
+      statusEl.style.display = "block";
+      statusEl.className = "ext-status err";
+      statusEl.textContent = state.externalError;
+    }else if(state.externalHint){
+      statusEl.style.display = "block";
+      statusEl.className = "ext-status";
+      statusEl.textContent = state.externalHint;
+    }else if(state.externalLoading){
+      statusEl.style.display = "block";
+      statusEl.className = "ext-status";
+      statusEl.textContent = "Ищем в Kinopoisk API…";
+    }else if(state.externalResults.length === 0){
+      statusEl.style.display = "block";
+      statusEl.className = "ext-status";
+      statusEl.textContent = "Ничего не нашлось во внешнем поиске.";
+    }else{
+      statusEl.style.display = "none";
+      statusEl.textContent = "";
+    }
+
+    var html = "";
+    for(var i = 0; i < state.externalResults.length; i++){
+      var r = state.externalResults[i];
+      var title = r.t || "Без названия";
+      var titleEsc = escapeHtml(title);
+      var miniHtml;
+      if(isSafeHttpUrl(r.p)){
+        miniHtml =
+          '<img src="' + escapeHtml(r.p) + '" alt="' + titleEsc + '" loading="lazy" ' +
+          'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+          '<div class="mini-ph" style="display:none;background:' + placeholderGradient(title) + '">' +
+          escapeHtml(title.slice(0, 18)) + '</div>';
+      }else{
+        miniHtml =
+          '<div class="mini-ph" style="display:flex;background:' + placeholderGradient(title) + '">' +
+          escapeHtml(title.slice(0, 18)) + '</div>';
+      }
+
+      var meta = (r.y !== null) ? String(r.y) : "год не указан";
+
+      html +=
+        '<div class="ext-row">' +
+          '<div class="ext-mini">' + miniHtml + '</div>' +
+          '<div class="ext-info">' +
+            '<div class="ext-title">' + titleEsc + '</div>' +
+            '<div class="ext-meta">' + meta + '</div>' +
+          '</div>' +
+          '<div class="ext-add">' +
+            '<button class="btn-small btn-primary" data-ext-add="' + i + '">+ Добавить</button>' +
+          '</div>' +
+        '</div>';
+    }
+    els.extList.innerHTML = html;
+  }
+
+  async function searchMoviesExternal(query){
+    var q = String(query || "").trim();
+    var key = Storage.loadApiKey();
+    if(!q) return { ok: true, items: [] };
+    if(!key){
+      return { ok: false, code: "no-key", message: "API-ключ не задан. Нажмите «API-ключ», чтобы вставить токен Kinopoisk API Unofficial." };
+    }
+
+    var url = EXTERNAL_ENDPOINT + "?keyword=" + encodeURIComponent(q) + "&page=1";
+    var resp;
+    try{
+      resp = await fetch(url, {
+        method: "GET",
+        headers: {
+          "X-API-KEY": key,
+          "Content-Type": "application/json"
+        }
+      });
+    }catch(e){
+      return { ok: false, code: "network", message: "Ошибка сети. Не удалось связаться с Kinopoisk API." };
+    }
+
+    if(resp.status === 401){
+      return { ok: false, code: "auth", message: "Неверный API-ключ (401). Проверьте токен в окне «API-ключ»." };
+    }
+    if(resp.status === 402 || resp.status === 429){
+      return { ok: false, code: "limit", message: "Закончился лимит запросов (код " + resp.status + "). Попробуйте позже." };
+    }
+    if(!resp.ok){
+      return { ok: false, code: "http", message: "Kinopoisk API вернул ошибку " + resp.status + "." };
+    }
+
+    var data;
+    try{
+      data = await resp.json();
+    }catch(e){
+      return { ok: false, code: "parse", message: "Не удалось разобрать ответ Kinopoisk API." };
+    }
+
+    var films = (data && Array.isArray(data.films)) ? data.films : [];
+    var items = films.slice(0, 8).map(function(f){
+      f = f || {};
+      var year = null;
+      if(f.year !== undefined && f.year !== null && String(f.year) !== ""){
+        var yn = parseInt(f.year, 10);
+        if(!isNaN(yn)) year = yn;
+      }
+      var poster = f.posterUrlPreview || f.posterUrl || "";
+      return {
+        t: f.nameRu || f.nameEn || "",
+        y: year,
+        p: safePosterUrl(poster)
+      };
+    });
+
+    return { ok: true, items: items };
+  }
+
+  var externalTimer = null;
+  var externalReqSeq = 0;
+
+  function scheduleExternalSearch(){
+    var q = state.query.trim();
+    if(externalTimer) clearTimeout(externalTimer);
+
+    if(q.length < 2){
+      state.externalResults = [];
+      state.externalError = "";
+      state.externalHint = "";
+      state.externalLoading = false;
+      state.externalQuery = "";
+      renderExternalResults();
+      return;
+    }
+
+    state.externalQuery = q;
+    state.externalResults = [];
+    state.externalError = "";
+    state.externalHint = "";
+    state.externalLoading = true;
+    renderExternalResults();
+
+    externalTimer = setTimeout(function(){
+      runExternalSearch(q);
+    }, 450);
+  }
+
+  async function runExternalSearch(q){
+    var seq = ++externalReqSeq;
+    state.externalLoading = true;
+    renderExternalResults();
+
+    var result = await searchMoviesExternal(q);
+    if(seq !== externalReqSeq) return;
+
+    state.externalLoading = false;
+
+    if(!result.ok){
+      if(result.code === "no-key"){
+        state.externalHint = result.message;
+        state.externalError = "";
+      }else{
+        state.externalError = result.message;
+        state.externalHint = "";
+      }
+      state.externalResults = [];
+      renderExternalResults();
+      return;
+    }
+
+    state.externalError = "";
+    state.externalHint = "";
+    state.externalResults = result.items;
+    renderExternalResults();
+  }
+
   function openModal(movie){
-    state.editingId = movie ? movie.id : null;
-    els.modalTitle.textContent = movie ? "Изменить фильм" : "Добавить фильм";
+    state.editingId = movie ? (movie.id || null) : null;
+    els.modalTitle.textContent = state.editingId ? "Изменить фильм" : "Добавить фильм";
     els.fTitle.value = movie ? (movie.t || "") : "";
-    els.fYear.value = (movie && movie.y !== null) ? String(movie.y) : "";
-    els.fStatus.value = movie ? movie.s : "watched";
-    els.fRating.value = (movie && movie.r !== null) ? String(movie.r) : "";
+    els.fYear.value = (movie && movie.y !== null && movie.y !== undefined) ? String(movie.y) : "";
+    els.fStatus.value = movie ? (movie.s || "watched") : "watched";
+    els.fRating.value = (movie && movie.r !== null && movie.r !== undefined) ? String(movie.r) : "";
     els.fDate.value = movie ? (movie.d || "") : "";
     els.fPoster.value = movie ? (movie.p || "") : "";
     els.fReview.value = movie ? (movie.n || "") : "";
@@ -614,9 +903,10 @@
       myMovies.unshift(movie);
     }
     Storage.saveMovies(STORAGE_KEY_MY, myMovies);
+    var wasEditing = !!state.editingId;
     closeModal();
     render();
-    showToast(state.editingId ? "Фильм обновлён" : "Фильм добавлен");
+    showToast(wasEditing ? "Фильм обновлён" : "Фильм добавлен");
   }
 
   function deleteMovie(id){
@@ -685,6 +975,7 @@
         state.tab = "friend";
         state.query = "";
         els.search.value = "";
+        scheduleExternalSearch();
         render();
         showToast("Загружено из файла: " + incoming.length);
       }catch(e){
@@ -697,6 +988,16 @@
     reader.readAsText(file, "utf-8");
   }
 
+  function openApiKeyModal(){
+    els.fApiKey.value = Storage.loadApiKey();
+    els.apiKeyBackdrop.classList.add("open");
+    setTimeout(function(){ els.fApiKey.focus(); }, 30);
+  }
+
+  function closeApiKeyModal(){
+    els.apiKeyBackdrop.classList.remove("open");
+  }
+
   els.tabs.addEventListener("click", function(e){
     var btn = e.target.closest(".tab");
     if(!btn) return;
@@ -707,6 +1008,7 @@
   els.search.addEventListener("input", function(){
     state.query = els.search.value;
     render();
+    scheduleExternalSearch();
   });
 
   els.btnAdd.addEventListener("click", function(){
@@ -719,9 +1021,14 @@
     if(e.target === els.modalBackdrop) closeModal();
   });
 
+  els.apiKeyBackdrop.addEventListener("click", function(e){
+    if(e.target === els.apiKeyBackdrop) closeApiKeyModal();
+  });
+
   document.addEventListener("keydown", function(e){
-    if(e.key === "Escape" && els.modalBackdrop.classList.contains("open")){
-      closeModal();
+    if(e.key === "Escape"){
+      if(els.modalBackdrop.classList.contains("open")) closeModal();
+      if(els.apiKeyBackdrop.classList.contains("open")) closeApiKeyModal();
     }
   });
 
@@ -747,6 +1054,25 @@
     }
   });
 
+  els.extList.addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-ext-add]");
+    if(!btn) return;
+    var idx = parseInt(btn.getAttribute("data-ext-add"), 10);
+    if(isNaN(idx) || idx < 0 || idx >= state.externalResults.length) return;
+    var r = state.externalResults[idx];
+    openModal({
+      id: null,
+      t: r.t || "",
+      y: (r.y !== null && r.y !== undefined) ? r.y : null,
+      p: r.p || "",
+      s: "plan",
+      r: null,
+      d: "",
+      n: ""
+    });
+    els.fStatus.value = "plan";
+  });
+
   els.btnExport.addEventListener("click", exportJson);
 
   els.btnImport.addEventListener("click", function(){
@@ -759,6 +1085,31 @@
       handleImportFile(els.fileImport.files[0]);
     }
   });
+
+  els.btnApiKey.addEventListener("click", openApiKeyModal);
+
+  els.btnApiKeySave.addEventListener("click", function(){
+    var key = els.fApiKey.value.trim();
+    if(!key){
+      showToast("Введите ключ или нажмите «Очистить»");
+      els.fApiKey.focus();
+      return;
+    }
+    Storage.saveApiKey(key);
+    closeApiKeyModal();
+    showToast("API-ключ сохранён");
+    scheduleExternalSearch();
+  });
+
+  els.btnApiKeyClear.addEventListener("click", function(){
+    Storage.saveApiKey("");
+    els.fApiKey.value = "";
+    closeApiKeyModal();
+    showToast("API-ключ очищен");
+    scheduleExternalSearch();
+  });
+
+  els.btnApiKeyCancel.addEventListener("click", closeApiKeyModal);
 
   render();
 })();
