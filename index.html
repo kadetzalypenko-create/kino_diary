@@ -100,12 +100,20 @@
   .ext-mini{
     width:46px;height:69px;flex:0 0 46px;border-radius:8px;overflow:hidden;
     background:#0b0f15;display:flex;align-items:center;justify-content:center;
+    position:relative;
   }
-  .ext-mini img{width:100%;height:100%;object-fit:cover;display:block}
+  .ext-mini img{
+    width:100%;height:100%;object-fit:cover;display:block;
+  }
   .ext-mini .mini-ph{
     width:100%;height:100%;display:flex;align-items:center;justify-content:center;
-    font-size:11px;font-weight:800;color:#fff;text-align:center;padding:4px;
-    text-shadow:0 1px 3px rgba(0,0,0,.55);word-break:break-word;
+    overflow:hidden;
+  }
+  .ext-mini .mini-initial{
+    font-size:26px;font-weight:900;line-height:1;color:#fff;
+    text-shadow:0 2px 6px rgba(0,0,0,.45);
+    text-transform:uppercase;
+    user-select:none;
   }
   .ext-info{flex:1;min-width:0}
   .ext-title{font-weight:700;font-size:14.5px;word-break:break-word}
@@ -398,6 +406,8 @@
   function safePosterUrl(u){
     if(typeof u !== "string") return "";
     var s = u.trim();
+    if(!s) return "";
+    if(/no-poster/i.test(s)) return "";
     if(/^https?:\/\//i.test(s)) return s;
     return "";
   }
@@ -521,6 +531,13 @@
     return "linear-gradient(135deg,hsl(" + h + ",65%,42%),hsl(" + h2 + ",70%,28%))";
   }
 
+  function firstLetter(title){
+    var s = String(title || "").trim();
+    if(!s) return "?";
+    var ch = s.charAt(0);
+    return ch.toUpperCase();
+  }
+
   function isSafeHttpUrl(u){
     return /^https?:\/\//i.test(String(u || ""));
   }
@@ -571,6 +588,7 @@
       if(isSafeHttpUrl(m.p)){
         posterHtml =
           '<img src="' + escapeHtml(m.p) + '" alt="' + titleEsc + '" loading="lazy" ' +
+          'referrerpolicy="no-referrer" ' +
           'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
           '<div class="placeholder" style="display:none;background:' + placeholderGradient(m.t) + '">' +
           titleEsc + '</div>';
@@ -622,6 +640,29 @@
     els.content.innerHTML = html;
   }
 
+  function buildMiniPoster(r){
+    var title = r.t || "Без названия";
+    var titleEsc = escapeHtml(title);
+    var initial = escapeHtml(firstLetter(title));
+    var grad = placeholderGradient(title);
+    var ph =
+      '<div class="mini-ph" style="background:' + grad + '">' +
+        '<span class="mini-initial">' + initial + '</span>' +
+      '</div>';
+
+    if(isSafeHttpUrl(r.p)){
+      return (
+        '<img src="' + escapeHtml(r.p) + '" alt="' + titleEsc + '" loading="lazy" ' +
+        'referrerpolicy="no-referrer" ' +
+        'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+        '<div class="mini-ph" style="display:none;background:' + grad + '">' +
+          '<span class="mini-initial">' + initial + '</span>' +
+        '</div>'
+      );
+    }
+    return ph;
+  }
+
   function renderExternalResults(){
     var show = false;
     var q = state.externalQuery.trim();
@@ -669,24 +710,11 @@
       var r = state.externalResults[i];
       var title = r.t || "Без названия";
       var titleEsc = escapeHtml(title);
-      var miniHtml;
-      if(isSafeHttpUrl(r.p)){
-        miniHtml =
-          '<img src="' + escapeHtml(r.p) + '" alt="' + titleEsc + '" loading="lazy" ' +
-          'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
-          '<div class="mini-ph" style="display:none;background:' + placeholderGradient(title) + '">' +
-          escapeHtml(title.slice(0, 18)) + '</div>';
-      }else{
-        miniHtml =
-          '<div class="mini-ph" style="display:flex;background:' + placeholderGradient(title) + '">' +
-          escapeHtml(title.slice(0, 18)) + '</div>';
-      }
-
-      var meta = (r.y !== null) ? String(r.y) : "год не указан";
+      var meta = (r.y !== null && r.y !== undefined) ? String(r.y) : "год не указан";
 
       html +=
         '<div class="ext-row">' +
-          '<div class="ext-mini">' + miniHtml + '</div>' +
+          '<div class="ext-mini">' + buildMiniPoster(r) + '</div>' +
           '<div class="ext-info">' +
             '<div class="ext-title">' + titleEsc + '</div>' +
             '<div class="ext-meta">' + meta + '</div>' +
