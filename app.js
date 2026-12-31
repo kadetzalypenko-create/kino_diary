@@ -180,9 +180,11 @@
 
   var state = {
     tab: "all",
+    typeFilter: "all",
     query: "",
     editingId: null,
     editingTarget: "my",
+    editingKind: "movie",
     externalLoading: false,
     externalResults: [],
     externalError: "",
@@ -192,6 +194,7 @@
 
   var els = {
     tabs: document.getElementById("tabs"),
+    typeFilter: document.getElementById("typeFilter"),
     content: document.getElementById("content"),
     search: document.getElementById("search"),
     btnApiKey: document.getElementById("btnApiKey"),
@@ -217,6 +220,8 @@
     fDate: document.getElementById("fDate"),
     fPoster: document.getElementById("fPoster"),
     fReview: document.getElementById("fReview"),
+    typeSwitch: document.getElementById("typeSwitch"),
+    epFields: document.getElementById("epFields"),
     fSeason: document.getElementById("fSeason"),
     fEpisode: document.getElementById("fEpisode"),
     reviewCounter: document.getElementById("reviewCounter"),
@@ -265,6 +270,15 @@
     }
   }
 
+  function setKind(kind){
+    state.editingKind = (kind === "series") ? "series" : "movie";
+    Array.prototype.forEach.call(els.typeSwitch.querySelectorAll("button[data-kind]"), function(b){
+      if(b.getAttribute("data-kind") === state.editingKind) b.classList.add("active");
+      else b.classList.remove("active");
+    });
+    els.epFields.style.display = (state.editingKind === "series") ? "" : "none";
+  }
+
   function ratingClass(r){
     if(r === null) return "";
     if(r >= 8) return "high";
@@ -300,6 +314,12 @@
     return myMovies.slice();
   }
 
+  function filterByType(list){
+    if(state.typeFilter === "movie") return list.filter(function(m){ return !m.ep; });
+    if(state.typeFilter === "series") return list.filter(function(m){ return Boolean(m.ep); });
+    return list;
+  }
+
   function filterList(list){
     var q = state.query.trim().toLowerCase();
     if(!q) return list;
@@ -319,7 +339,12 @@
       else t.classList.remove("active");
     });
 
-    var list = filterList(getActiveList());
+    Array.prototype.forEach.call(els.typeFilter.querySelectorAll("button[data-type]"), function(b){
+      if(b.getAttribute("data-type") === state.typeFilter) b.classList.add("active");
+      else b.classList.remove("active");
+    });
+
+    var list = filterList(filterByType(getActiveList()));
     if(list.length === 0){
       var msg = state.query.trim()
         ? "Ничего не найдено по запросу «" + escapeHtml(state.query.trim()) + "»."
@@ -644,8 +669,17 @@
     els.fDate.value = movie ? (movie.d || "") : "";
     els.fPoster.value = movie ? (movie.p || "") : "";
     els.fReview.value = movie ? (movie.n || "") : "";
-    els.fSeason.value = (movie && movie.ep) ? String(movie.ep.sn) : "";
-    els.fEpisode.value = (movie && movie.ep) ? String(movie.ep.ch) : "";
+
+    if(movie && movie.ep){
+      els.fSeason.value = String(movie.ep.sn);
+      els.fEpisode.value = String(movie.ep.ch);
+      setKind("series");
+    }else{
+      els.fSeason.value = "";
+      els.fEpisode.value = "";
+      setKind("movie");
+    }
+
     syncRatingField();
     clearFormError();
     updateCounter();
@@ -705,23 +739,28 @@
       }
       poster = posterRaw;
     }
-    var seasonRaw = els.fSeason.value.trim();
-    var episodeRaw = els.fEpisode.value.trim();
+
     var ep = null;
-    if(seasonRaw !== "" || episodeRaw !== ""){
-      var sn = seasonRaw === "" ? 1 : parseInt(seasonRaw, 10);
-      var ch = episodeRaw === "" ? 0 : parseInt(episodeRaw, 10);
-      if(isNaN(sn) || sn < 1){
-        showFormError("Сезон должен быть числом от 1");
-        els.fSeason.focus();
-        return null;
+    if(state.editingKind === "series"){
+      var seasonRaw = els.fSeason.value.trim();
+      var episodeRaw = els.fEpisode.value.trim();
+      if(seasonRaw === "" && episodeRaw === ""){
+        ep = { sn: 1, ch: 1 };
+      }else{
+        var sn = seasonRaw === "" ? 1 : parseInt(seasonRaw, 10);
+        var ch = episodeRaw === "" ? 1 : parseInt(episodeRaw, 10);
+        if(isNaN(sn) || sn < 1){
+          showFormError("Сезон должен быть числом от 1");
+          els.fSeason.focus();
+          return null;
+        }
+        if(isNaN(ch) || ch < 1){
+          showFormError("Серия должна быть числом от 1");
+          els.fEpisode.focus();
+          return null;
+        }
+        ep = { sn: sn, ch: ch };
       }
-      if(isNaN(ch) || ch < 0){
-        showFormError("Серия должна быть числом от 0");
-        els.fEpisode.focus();
-        return null;
-      }
-      ep = { sn: sn, ch: ch };
     }
 
     var isFriendTarget = state.editingTarget === "friend";
@@ -908,6 +947,19 @@
     if(!btn) return;
     state.tab = btn.getAttribute("data-tab");
     render();
+  });
+
+  els.typeFilter.addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-type]");
+    if(!btn) return;
+    state.typeFilter = btn.getAttribute("data-type");
+    render();
+  });
+
+  els.typeSwitch.addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-kind]");
+    if(!btn) return;
+    setKind(btn.getAttribute("data-kind"));
   });
 
   els.search.addEventListener("input", function(){
