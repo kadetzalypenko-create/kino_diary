@@ -168,6 +168,13 @@
     background:rgba(61,220,132,.9);
     color:#0e1116;
   }
+  .friend-badge{
+    position:absolute;bottom:10px;right:10px;
+    padding:4px 9px;border-radius:8px;font-size:11px;font-weight:800;
+    color:#0e1116;
+    box-shadow:0 2px 6px rgba(0,0,0,.35);
+    max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
   .card-body{padding:12px;display:flex;flex-direction:column;gap:6px;flex:1}
   .title{font-weight:700;font-size:15px;line-height:1.3;word-break:break-word}
   .meta{font-size:12.5px;color:var(--muted)}
@@ -248,6 +255,7 @@
     <div class="logo">Кинодневник <small>v1.0</small></div>
     <div class="toolbar">
       <button id="btnAdd" class="btn-primary">+ Добавить фильм</button>
+      <button id="btnAddFriend">+ Добавить от друга</button>
       <button id="btnExport">Экспорт .json</button>
       <label class="checkbox-row" title="Если снять галочку, рецензии не попадут в файл">
         <input type="checkbox" id="chkReviews" checked>
@@ -289,6 +297,10 @@
     <h2 id="modalTitle">Добавить фильм</h2>
     <div class="form-error" id="formError"></div>
     <form id="movieForm" novalidate>
+      <div class="field" id="friendField" style="display:none">
+        <label for="fFriend">Имя друга</label>
+        <input type="text" id="fFriend" maxlength="15" placeholder="Например: Аня">
+      </div>
       <div class="field">
         <label for="fTitle">Название *</label>
         <input type="text" id="fTitle" maxlength="200" required placeholder="Например: Интерстеллар">
@@ -454,6 +466,10 @@
     };
     var ep = normalizeEp(m.ep);
     if(ep) out.ep = ep;
+    if(typeof m.f === "string"){
+      var f = m.f.trim().slice(0,15);
+      if(f) out.f = f;
+    }
     return out;
   }
 
@@ -504,6 +520,26 @@
     return null;
   }
 
+  var FRIEND_COLORS = [
+    "#ffb020",
+    "#3ddc84",
+    "#5b8cff",
+    "#a86bff",
+    "#ff7a59",
+    "#2ec4b6",
+    "#e56b6f",
+    "#f4a261"
+  ];
+
+  function friendColor(name){
+    var s = String(name || "");
+    var h = 0;
+    for(var i = 0; i < s.length; i++){
+      h = (h * 31 + s.charCodeAt(i)) % 100000;
+    }
+    return FRIEND_COLORS[h % FRIEND_COLORS.length];
+  }
+
   function seedMovies(){
     return [
       {
@@ -538,6 +574,7 @@
     tab: "all",
     query: "",
     editingId: null,
+    editingTarget: "my",
     externalLoading: false,
     externalResults: [],
     externalError: "",
@@ -562,6 +599,8 @@
     modalTitle: document.getElementById("modalTitle"),
     formError: document.getElementById("formError"),
     movieForm: document.getElementById("movieForm"),
+    friendField: document.getElementById("friendField"),
+    fFriend: document.getElementById("fFriend"),
     fTitle: document.getElementById("fTitle"),
     fYear: document.getElementById("fYear"),
     fStatus: document.getElementById("fStatus"),
@@ -574,6 +613,7 @@
     fEpisode: document.getElementById("fEpisode"),
     reviewCounter: document.getElementById("reviewCounter"),
     btnAdd: document.getElementById("btnAdd"),
+    btnAddFriend: document.getElementById("btnAddFriend"),
     btnCancel: document.getElementById("btnCancel"),
     btnExport: document.getElementById("btnExport"),
     btnImport: document.getElementById("btnImport"),
@@ -677,7 +717,7 @@
       var msg = state.query.trim()
         ? "Ничего не найдено по запросу «" + escapeHtml(state.query.trim()) + "»."
         : (state.tab === "friend"
-            ? "Вкладка «От друга» пока пуста. Нажмите «Импорт .json», чтобы загрузить чужой список."
+            ? "Вкладка «От друга» пока пуста. Нажмите «+ Добавить от друга» или «Импорт .json», чтобы добавить фильмы."
             : "Здесь пока нет фильмов. Нажмите «+ Добавить фильм».");
       els.content.innerHTML = '<div class="empty">' + msg + '</div>';
       return;
@@ -717,6 +757,15 @@
         epBadgeHtml = '<div class="ep-badge' + (isDone ? ' done' : '') + '">' + escapeHtml(epText) + '</div>';
       }
 
+      var friendBadgeHtml = "";
+      if(isFriend && typeof m.f === "string" && m.f.trim()){
+        var friendName = m.f.trim();
+        friendBadgeHtml =
+          '<div class="friend-badge" style="background:' + friendColor(friendName) + '">' +
+          escapeHtml(friendName) +
+          '</div>';
+      }
+
       var metaParts = [];
       if(m.y !== null) metaParts.push(String(m.y));
       if(m.d) metaParts.push(escapeHtml(m.d));
@@ -736,11 +785,17 @@
             '<button class="btn-small btn-danger" data-action="delete" data-id="' + escapeHtml(m.id) + '">Удалить</button>' +
             (canInc ? '<button class="btn-small btn-primary" data-action="inc-ep" data-id="' + escapeHtml(m.id) + '">+1 серия</button>' : '') +
           '</div>';
+      }else{
+        actionsHtml =
+          '<div class="card-actions">' +
+            '<button class="btn-small" data-action="edit-friend" data-id="' + escapeHtml(m.id) + '">Изменить</button>' +
+            '<button class="btn-small btn-danger" data-action="delete-friend" data-id="' + escapeHtml(m.id) + '">Удалить</button>' +
+          '</div>';
       }
 
       html +=
         '<div class="card" data-id="' + escapeHtml(m.id) + '">' +
-          '<div class="poster">' + posterHtml + badgeHtml + statusHtml + epBadgeHtml + '</div>' +
+          '<div class="poster">' + posterHtml + badgeHtml + statusHtml + epBadgeHtml + friendBadgeHtml + '</div>' +
           '<div class="card-body">' +
             '<div class="title">' + titleEsc + '</div>' +
             metaHtml +
@@ -962,9 +1017,18 @@
     renderExternalResults();
   }
 
-  function openModal(movie){
+  function openModal(movie, target){
+    state.editingTarget = target || "my";
     state.editingId = movie ? (movie.id || null) : null;
-    els.modalTitle.textContent = state.editingId ? "Изменить фильм" : "Добавить фильм";
+    var isFriendTarget = state.editingTarget === "friend";
+
+    els.modalTitle.textContent = isFriendTarget
+      ? (state.editingId ? "Изменить фильм от друга" : "Добавить от друга")
+      : (state.editingId ? "Изменить фильм" : "Добавить фильм");
+
+    els.friendField.style.display = isFriendTarget ? "block" : "none";
+    els.fFriend.value = (movie && typeof movie.f === "string") ? movie.f : "";
+
     els.fTitle.value = movie ? (movie.t || "") : "";
     els.fYear.value = (movie && movie.y !== null && movie.y !== undefined) ? String(movie.y) : "";
     els.fStatus.value = movie ? (movie.s || "watched") : "watched";
@@ -984,6 +1048,7 @@
   function closeModal(){
     els.modalBackdrop.classList.remove("open");
     state.editingId = null;
+    state.editingTarget = "my";
     clearFormError();
   }
 
@@ -1051,11 +1116,15 @@
       ep = { sn: sn, ch: ch };
     }
 
-    var dup = findDuplicateMovie(title, year, state.editingId);
-    if(dup){
-      showFormError("Этот фильм уже есть в дневнике");
-      els.fTitle.focus();
-      return null;
+    var isFriendTarget = state.editingTarget === "friend";
+
+    if(!isFriendTarget){
+      var dup = findDuplicateMovie(title, year, state.editingId);
+      if(dup){
+        showFormError("Этот фильм уже есть в дневнике");
+        els.fTitle.focus();
+        return null;
+      }
     }
 
     var review = els.fReview.value.slice(0, 2000);
@@ -1071,21 +1140,38 @@
       n: review
     };
     if(ep) movie.ep = ep;
+
+    if(isFriendTarget){
+      var friendName = els.fFriend.value.trim().slice(0, 15);
+      if(friendName){
+        movie.f = friendName;
+      }
+    }
+
     return movie;
   }
 
   function saveMovie(movie){
+    var target = state.editingTarget;
+    var list = (target === "friend") ? friendMovies : myMovies;
+
     if(state.editingId){
-      for(var i = 0; i < myMovies.length; i++){
-        if(myMovies[i].id === state.editingId){
-          myMovies[i] = movie;
+      for(var i = 0; i < list.length; i++){
+        if(list[i].id === state.editingId){
+          list[i] = movie;
           break;
         }
       }
     }else{
-      myMovies.unshift(movie);
+      list.unshift(movie);
     }
-    Storage.saveMovies(STORAGE_KEY_MY, myMovies);
+
+    if(target === "friend"){
+      Storage.saveMovies(STORAGE_KEY_FRIEND, friendMovies);
+    }else{
+      Storage.saveMovies(STORAGE_KEY_MY, myMovies);
+    }
+
     var wasEditing = !!state.editingId;
     closeModal();
     render();
@@ -1102,9 +1188,24 @@
     showToast("Фильм удалён");
   }
 
+  function deleteFriendMovie(id){
+    if(!confirm("Удалить этот фильм из списка «От друга»?")) return;
+    friendMovies = friendMovies.filter(function(m){ return m.id !== id; });
+    Storage.saveMovies(STORAGE_KEY_FRIEND, friendMovies);
+    render();
+    showToast("Фильм удалён");
+  }
+
   function findMyMovie(id){
     for(var i = 0; i < myMovies.length; i++){
       if(myMovies[i].id === id) return myMovies[i];
+    }
+    return null;
+  }
+
+  function findFriendMovie(id){
+    for(var i = 0; i < friendMovies.length; i++){
+      if(friendMovies[i].id === id) return friendMovies[i];
     }
     return null;
   }
@@ -1208,7 +1309,11 @@
   });
 
   els.btnAdd.addEventListener("click", function(){
-    openModal(null);
+    openModal(null, "my");
+  });
+
+  els.btnAddFriend.addEventListener("click", function(){
+    openModal(null, "friend");
   });
 
   els.btnCancel.addEventListener("click", closeModal);
@@ -1250,11 +1355,16 @@
     var id = btn.getAttribute("data-id");
     if(action === "edit"){
       var movie = findMyMovie(id);
-      if(movie) openModal(movie);
+      if(movie) openModal(movie, "my");
     }else if(action === "delete"){
       deleteMovie(id);
     }else if(action === "inc-ep"){
       incrementEpisode(id);
+    }else if(action === "edit-friend"){
+      var fm = findFriendMovie(id);
+      if(fm) openModal(fm, "friend");
+    }else if(action === "delete-friend"){
+      deleteFriendMovie(id);
     }
   });
 
@@ -1278,7 +1388,7 @@
       r: null,
       d: "",
       n: ""
-    });
+    }, "my");
     els.fStatus.value = "plan";
     syncRatingField();
   });
