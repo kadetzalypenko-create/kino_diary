@@ -29,6 +29,12 @@
     <button class="tab" data-tab="friend">От друга <span class="cnt" id="cntFriend">0</span></button>
   </nav>
 
+  <div class="type-filter" id="typeFilter">
+    <button class="tab active" data-type="all">Все типы</button>
+    <button class="tab" data-type="movie">Фильмы</button>
+    <button class="tab" data-type="series">Сериалы</button>
+  </div>
+
   <div class="searchrow">
     <input type="search" id="search" placeholder="Поиск по названию в активной вкладке…" autocomplete="off">
     <button class="btn-apikey" id="btnApiKey" title="Настроить ключ Kinopoisk API Unofficial">API-ключ</button>
@@ -107,7 +113,14 @@
         <textarea id="fReview" maxlength="2000" placeholder="Что запомнилось?"></textarea>
         <div class="counter" id="reviewCounter">0 / 2000</div>
       </div>
-      <div class="row2-ep">
+      <div class="field">
+        <label>Тип</label>
+        <div class="type-switch" id="typeSwitch">
+          <button type="button" class="tab active" data-kind="movie">Фильм</button>
+          <button type="button" class="tab" data-kind="series">Сериал</button>
+        </div>
+      </div>
+      <div class="row2-ep" id="epFields">
         <div class="field">
           <label for="fSeason">Сезон</label>
           <input type="number" id="fSeason" min="1" placeholder="1">
