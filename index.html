@@ -142,8 +142,9 @@
   .poster img{width:100%;height:100%;object-fit:cover;display:block}
   .placeholder{
     width:100%;height:100%;display:flex;align-items:center;justify-content:center;
-    padding:12px;text-align:center;font-weight:700;font-size:15px;
-    color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);word-break:break-word;
+    padding:12px;text-align:center;font-weight:900;font-size:64px;line-height:1;
+    color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.55);word-break:break-word;
+    user-select:none;overflow:hidden;
   }
   .badge{
     position:absolute;top:10px;left:10px;
@@ -255,7 +256,6 @@
     <div class="logo">Кинодневник <small>v1.0</small></div>
     <div class="toolbar">
       <button id="btnAdd" class="btn-primary">+ Добавить фильм</button>
-      <button id="btnAddFriend">+ Добавить от друга</button>
       <button id="btnExport">Экспорт .json</button>
       <label class="checkbox-row" title="Если снять галочку, рецензии не попадут в файл">
         <input type="checkbox" id="chkReviews" checked>
@@ -613,7 +613,6 @@
     fEpisode: document.getElementById("fEpisode"),
     reviewCounter: document.getElementById("reviewCounter"),
     btnAdd: document.getElementById("btnAdd"),
-    btnAddFriend: document.getElementById("btnAddFriend"),
     btnCancel: document.getElementById("btnCancel"),
     btnExport: document.getElementById("btnExport"),
     btnImport: document.getElementById("btnImport"),
@@ -717,7 +716,7 @@
       var msg = state.query.trim()
         ? "Ничего не найдено по запросу «" + escapeHtml(state.query.trim()) + "»."
         : (state.tab === "friend"
-            ? "Вкладка «От друга» пока пуста. Нажмите «+ Добавить от друга» или «Импорт .json», чтобы добавить фильмы."
+            ? "Вкладка «От друга» пока пуста. Нажмите «+ Добавить фильм» или «Импорт .json», чтобы добавить фильмы."
             : "Здесь пока нет фильмов. Нажмите «+ Добавить фильм».");
       els.content.innerHTML = '<div class="empty">' + msg + '</div>';
       return;
@@ -728,6 +727,7 @@
     for(var i = 0; i < list.length; i++){
       var m = list[i];
       var titleEsc = escapeHtml(m.t || "Без названия");
+      var initialEsc = escapeHtml(firstLetter(m.t));
       var posterHtml;
       if(isSafeHttpUrl(m.p)){
         posterHtml =
@@ -735,11 +735,11 @@
           'referrerpolicy="no-referrer" ' +
           'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
           '<div class="placeholder" style="display:none;background:' + placeholderGradient(m.t) + '">' +
-          titleEsc + '</div>';
+          initialEsc + '</div>';
       }else{
         posterHtml =
           '<div class="placeholder" style="display:flex;background:' + placeholderGradient(m.t) + '">' +
-          titleEsc + '</div>';
+          initialEsc + '</div>';
       }
 
       var badgeHtml = "";
@@ -1309,11 +1309,8 @@
   });
 
   els.btnAdd.addEventListener("click", function(){
-    openModal(null, "my");
-  });
-
-  els.btnAddFriend.addEventListener("click", function(){
-    openModal(null, "friend");
+    var target = (state.tab === "friend") ? "friend" : "my";
+    openModal(null, target);
   });
 
   els.btnCancel.addEventListener("click", closeModal);
@@ -1374,7 +1371,8 @@
     var idx = parseInt(btn.getAttribute("data-ext-add"), 10);
     if(isNaN(idx) || idx < 0 || idx >= state.externalResults.length) return;
     var r = state.externalResults[idx];
-    if(findDuplicateMovie(r.t, r.y, null)){
+    var target = (state.tab === "friend") ? "friend" : "my";
+    if(target === "my" && findDuplicateMovie(r.t, r.y, null)){
       showToast("Этот фильм уже есть в дневнике");
       renderExternalResults();
       return;
@@ -1388,7 +1386,7 @@
       r: null,
       d: "",
       n: ""
-    }, "my");
+    }, target);
     els.fStatus.value = "plan";
     syncRatingField();
   });
